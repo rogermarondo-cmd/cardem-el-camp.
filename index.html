@@ -72,7 +72,7 @@ const extra={ca:{navhome:'🏠 Inici',navtravel:'✈️ Viatges',navdeals:'🔥 
   if(!d){destination.focus();return}const q=encodeURIComponent(d),from=encodeURIComponent(o),day=date.value;
   const end = day ? new Date(date.valueAsNumber + nights * 86400000).toISOString().slice(0,10) : '';
   const dates = day ? '&checkin='+day+'&checkout='+end : '';
-  const urls=[['🏨 Booking','https://www.booking.com/searchresults.html?ss='+q+dates+'&group_adults='+adults],['🏡 Airbnb','https://www.airbnb.com/s/'+q+'/homes?adults='+adults+dates],['⭐ Google Hotels','https://www.google.com/travel/hotels?q='+q],['✈️ Vols','https://www.google.com/travel/flights?q='+encodeURIComponent('Flights '+(o?'from '+o+' ':'')+'to '+d+(day?' '+day+' to '+end:''))],['🚗 Cotxe','https://www.google.com/maps/dir/?api=1&origin='+from+'&destination='+q+'&travelmode=driving'],['🚆 Tren','https://www.google.com/search?q='+encodeURIComponent('train '+o+' to '+d)]];results.style.display='block';results.innerHTML='<p><b>'+safeText(o ? o+' → '+d : d)+'</b> · '+(nights+1)+' dies · '+nights+(nights===1?' nit':' nits')+' · '+adults+' 👤'+(day?' · '+day+' → '+end:'')+'</p><strong>Compara opcions i comprova que l’allotjament tingui 7,5/10 o més:</strong><div>'+urls.map(([name,url])=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+name+' ↗</a>').join('')+'</div><small>Els enllaços obren proveïdors externs; no són preus verificats en temps real.</small>';results.scrollIntoView({behavior:'smooth',block:'nearest'})}document.getElementById('go').onclick=search;
+  const urls=[['🏨 Booking','https://www.booking.com/searchresults.html?ss='+q+dates+'&group_adults='+adults],['🏡 Airbnb','https://www.airbnb.com/s/'+q+'/homes?adults='+adults+dates],['⭐ Google Hotels','https://www.google.com/travel/hotels?q='+q],['✈️ Vols','https://www.google.com/travel/flights?q='+encodeURIComponent('Flights '+(o?'from '+o+' ':'')+'to '+d+(day?' '+day+' to '+end:''))],['🚗 Cotxe','https://www.google.com/maps/dir/?api=1&origin='+from+'&destination='+q+'&travelmode=driving'],['🚆 Tren','https://www.google.com/search?q='+encodeURIComponent('train '+o+' to '+d)]];results.style.display='block';results.innerHTML='<p><b>'+safeText(o ? o+' → '+d : d)+'</b> · '+(nights+1)+' dies · '+nights+(nights===1?' nit':' nits')+' · '+adults+' 👤'+(day?' · '+day+' → '+end:'')+'</p>'+quickGuide(d,o,nights+1,Number(adults))+'<strong>Compara opcions i comprova que l’allotjament tingui 7,5/10 o més:</strong><div>'+urls.map(([name,url])=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+name+' ↗</a>').join('')+'</div><small>Els enllaços obren proveïdors externs; no són preus verificats en temps real.</small>';results.scrollIntoView({behavior:'smooth',block:'start'})}document.getElementById('go').onclick=search;
 for(const id of ['origin','destination']) document.getElementById(id).addEventListener('keydown',event=>{
   if(event.key==='Enter' && !event.isComposing){event.preventDefault();search();}
 });
@@ -126,6 +126,31 @@ const worldTrips=[
 const normalizePlace=x=>x.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 const customAliases={'new york':'Nova York','nueva york':'Nova York','new york and boston':'Nova York + Boston','nueva york y boston':'Nova York + Boston','buenos aires':'Buenos Aires','panama':'Panamà','tokyo':'Tòquio','paris':'París','rome':'Roma','london':'Londres','thailand':'Bangkok','tailandia':'Bangkok','japan':'Tòquio','japon':'Tòquio','usa':'Nova York','estados unidos':'Nova York','mexico':'Ciutat de Mèxic','marrakech':'Marràqueix','istanbul':'Istanbul'};
 function locateTrip(where){const key=normalizePlace(where);const mapped=customAliases[key]||where;return worldTrips.find(x=>normalizePlace(x[0])===normalizePlace(mapped))||worldTrips.find(x=>normalizePlace(x[0]).includes(normalizePlace(mapped)))||null}
+function quickGuide(destination, origin, days, count){
+  const key=normalizePlace(destination.split(',')[0]);
+  const place=worldTrips.find(row=>normalizePlace(row[0])===normalizePlace(Object.hasOwn(customAliases,key)?customAliases[key]:key));
+  if(!place || !key || normalizePlace(origin)===normalizePlace(place[0]))return '';
+  const tr=(ca,es,en)=>lang.value==='es'?es:lang.value==='en'?en:ca;
+  const money=n=>new Intl.NumberFormat(lang.value,{style:'currency',currency:'EUR'}).format(n);
+  const flights=['barcelona','bcn','barcelona (bcn)'].includes(normalizePlace(origin));
+  const rooms=Math.ceil(count/2);
+  const items=[
+    [tr('Allotjament','Alojamiento','Accommodation')+' ('+rooms+' × '+(days-1)+')',place[3]*rooms*(days-1)],
+    [tr('Àpats','Comidas','Meals'),place[4]*days*count],
+    [tr('Transport local','Transporte local','Local transport'),8*days*count]
+  ];
+  if(flights)items.unshift([tr('Vols d’anada i tornada','Vuelos de ida y vuelta','Return flights'),place[2]*count]);
+  const total=items.reduce((sum,row)=>sum+row[1],0);
+  const visits=place.slice(5,5+days);
+  return '<section style="color:#142d46;background:white;border-radius:12px;padding:14px;text-align:left"><b>'+
+    tr('Estimació del grup','Estimación del grupo','Group estimate')+' · '+money(total)+'</b><br>'+
+    money(total/count)+' '+tr('per persona','por persona','per person')+
+    '<p>'+items.map(([label,value])=>label+' · '+money(value)).join('<br>')+'</p>'+
+    '<small>'+tr('Imports orientatius sense entrades ni extres.','Importes orientativos sin entradas ni extras.','Estimates exclude admissions and extras.')+
+    (flights?'':tr(' No inclou el trajecte fins a la destinació ni la tornada.',' No incluye la ida ni la vuelta.',' Travel to and from the destination is excluded.'))+
+    '</small><h3>'+tr('Visites suggerides','Visitas sugeridas','Suggested visits')+'</h3>'+
+    visits.map((v,i)=>tr('Dia','Día','Day')+' '+(i+1)+' · '+safeText(v)).join('<br>')+'</section>';
+}
 function budgetTrip(p,people,from,mode,rent,days){
 const [name,country,flight,night,food]=p;
 const originMultiplier=/barcelon/i.test(from)?1:1.22;
